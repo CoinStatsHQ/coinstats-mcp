@@ -520,7 +520,7 @@ export const allToolConfigs: ToolConfig<any>[] = [
         parameters: {
             portfolioId: z
                 .string()
-                .describe('Owned exchange portfolio id from get-exchange-balance or get-portfolio-list.'),
+                .describe('Owned exchange portfolio id from get-portfolio-list.'),
             ...profitLossHistoryParameters(),
         },
     },
@@ -764,7 +764,7 @@ export const allToolConfigs: ToolConfig<any>[] = [
             portfolioId: z
                 .string()
                 .optional()
-                .describe('Sync only this portfolio (from get-portfolio-list or a connect-portfolio-* call). Omit to sync all portfolios (10x credits).'),
+                .describe('Sync only this portfolio (from get-portfolio-list). Omit to sync all portfolios (10x credits).'),
         },
     },
 
@@ -777,7 +777,7 @@ export const allToolConfigs: ToolConfig<any>[] = [
         endpoint: '/portfolio/status',
         method: 'GET',
         parameters: {
-            portfolioId: z.string().describe('The portfolio id (from get-portfolio-list or a connect-portfolio-* call).'),
+            portfolioId: z.string().describe('The portfolio id (from get-portfolio-list).'),
         },
     },
 

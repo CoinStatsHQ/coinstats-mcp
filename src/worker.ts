@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
-import { CHATGPT_PROFILE, DEFAULT_PROFILE, ToolProfile } from './tools/profiles.js';
+import { PROFILES, ToolProfile } from './tools/profiles.js';
 import { invokeTool, ToolConfig } from './tools/toolFactory.js';
 
 interface Env {
@@ -47,9 +47,9 @@ function resolveResourceUrl(env: Env, request: Request): string {
  * Pinning to ['coinstats'] here keeps the consumer MCP's authorization
  * flow correct regardless of what the AS supports globally.
  *
- * `resource` reflects the identifier the client probed for — the `/mcp`
- * endpoint for the path-aware well-known variant (RFC 9728 §3.1), or the
- * origin for the bare path.
+ * `resource` reflects the identifier the client probed for — the profile's
+ * MCP endpoint (e.g. `/mcp`) for the path-aware well-known variant
+ * (RFC 9728 §3.1), or the origin for the bare path.
  */
 function protectedResourceMetadata(env: Env, resource: string) {
     return {
@@ -409,13 +409,13 @@ export default {
         // client that builds the URL from the resource path (instead of
         // following the `resource_metadata` hint) still discovers the pinned
         // scope rather than falling back to the AS metadata's broader list.
+        const PRM_PATH = '/.well-known/oauth-protected-resource';
         if (
-            url.pathname === '/.well-known/oauth-protected-resource' ||
-            url.pathname === '/.well-known/oauth-protected-resource/mcp' ||
-            url.pathname === '/.well-known/oauth-protected-resource/chatgpt/mcp'
+            url.pathname === PRM_PATH ||
+            PROFILES.some((p) => url.pathname === `${PRM_PATH}${p.path}`)
         ) {
             const base = resolveResourceUrl(env, request);
-            const suffix = url.pathname.slice('/.well-known/oauth-protected-resource'.length);
+            const suffix = url.pathname.slice(PRM_PATH.length);
             const resource = `${base}${suffix}`;
             return new Response(JSON.stringify(protectedResourceMetadata(env, resource)), {
                 headers: { 'Content-Type': 'application/json', ...corsHeaders() },
@@ -460,10 +460,10 @@ export default {
             }
         }
 
-        // MCP endpoints. `/chatgpt/mcp` serves the ChatGPT plugin's tool
-        // profile (see tools/profiles.ts); everything else uses `/mcp`.
-        const profile =
-            url.pathname === '/mcp' ? DEFAULT_PROFILE : url.pathname === '/chatgpt/mcp' ? CHATGPT_PROFILE : undefined;
+        // MCP endpoints, one per tool profile (see tools/profiles.ts):
+        // `/mcp` for every client, `/claude/mcp` and `/chatgpt/mcp` for the
+        // Claude and ChatGPT directory listings.
+        const profile = PROFILES.find((p) => p.path === url.pathname);
         if (profile) {
             if (request.method === 'POST') return handleMcpPost(request, env, profile);
 
