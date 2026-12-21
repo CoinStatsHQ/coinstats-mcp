@@ -40,9 +40,9 @@ function resolveResourceUrl(env: Env, request: Request): string {
  *
  * `scopes_supported` is advertised explicitly so MCP clients know which
  * scope to request for THIS resource. Without it, clients fall back to
- * the AS metadata's `scopes_supported`, which now lists ['coinstats',
- * 'admin'] (admin scope was added for the internal admin-MCP). Claude.ai
- * then requests both, and cloud rejects the combination with
+ * the AS metadata's `scopes_supported`, which also lists an `admin` scope
+ * that this MCP does not use. Claude.ai then requests both, and the
+ * authorization server rejects the combination with
  * `invalid_scope: admin scope cannot be combined with other scopes`.
  * Pinning to ['coinstats'] here keeps the consumer MCP's authorization
  * flow correct regardless of what the AS supports globally.
@@ -80,9 +80,8 @@ function unauthorized(env: Env, request: Request, description: string): Response
     // `scope` (RFC 6750 §3) names the scope to request directly in the
     // challenge, so a client that reads it requests exactly the consumer
     // scope instead of falling back to the AS metadata's broader
-    // `scopes_supported` and over-requesting `admin` (which cloud rejects:
-    // `admin scope cannot be combined with other scopes`). Mirrors the admin
-    // MCP, whose challenge pins scope="admin".
+    // `scopes_supported` and over-requesting `admin` (which the authorization
+    // server rejects: `admin scope cannot be combined with other scopes`).
     const wwwAuth =
         `Bearer error="invalid_token", ` +
         `error_description="${description}", ` +
@@ -127,7 +126,7 @@ function jsonRpcError(id: any, code: number, message: string) {
 }
 
 /**
- * True when a tool call failed because public-api-v2 no longer recognises
+ * True when a tool call failed because the CoinStats API no longer recognises
  * the bearer (revoked grant, or wiped by password reset / log-out-everywhere).
  * Duck-typed on `CoinStatsApiError` from services/request.ts rather than
  * `instanceof`, so this file doesn't import request.ts directly.
@@ -161,12 +160,12 @@ function toolDescriptor(cfg: ToolConfig<any>) {
 /**
  * Stable pseudonymous id for the caller. We never persist the raw bearer —
  * we SHA-256 it and keep 64 bits of hex. CoinStats OAuth issues a persistent
- * per-connection API key (the same `PublicApiKey` row across calls), so the
- * same user+client keeps the same hash — which is what makes "returning
- * users" countable. Re-authorising from the same DCR client returns the same
- * key (cloud's `generateForOAuth` is idempotent on user+client). A new id
+ * per-connection API key (the same key across calls), so the same
+ * user+client keeps the same hash — which is what makes "returning users"
+ * countable. Re-authorising from the same DCR client returns the same key
+ * (the authorization server issues one key per user+client). A new id
  * appears only when a client re-registers via DCR (e.g. connector removed and
- * re-added) or after cloud revoked the grant (password reset / log out
+ * re-added) or after CoinStats revoked the grant (password reset / log out
  * everywhere) and the next auth minted a fresh key. One human on two clients
  * (Claude + Cursor) shows up as two ids. So this measures distinct
  * *connections*, a close proxy for users.

@@ -704,7 +704,7 @@ export const allToolConfigs: ToolConfig<any>[] = [
                 .optional()
                 .describe('Sort (default `volume24hr`). `gap`: largest price difference between venues first, needs `pairs: "only"`. `closing`: soonest end first. `volume` is lifetime volume.'),
             order: z.enum(['asc', 'desc']).optional().describe('Sort direction for `volume24hr`, `volume` and `endDate` (default `desc`).'),
-            // The browser's categories (prediction-markets src/data/taxonomy.json); add new upstream ones here.
+            // Categories the CoinStats prediction-markets browser uses; add new ones here as CoinStats adds them.
             category: z
                 .enum(['politics', 'crypto', 'economy', 'sports', 'culture', 'tech', 'world', 'climate', 'health'])
                 .optional()

@@ -30,7 +30,7 @@ function loadRequest(fetchStub) {
     return sandbox.module.exports;
 }
 
-// Exact body public-api-v2's InvalidApiKeyException produces.
+// Exact body the CoinStats API returns for an unknown or revoked API key.
 const INVALID_KEY_BODY = JSON.stringify({
     statusCode: 401,
     message: 'Your API Key is invalid. Please login to https://openapi.coinstats.app and generate your API Key.',
