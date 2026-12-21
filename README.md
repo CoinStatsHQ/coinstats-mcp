@@ -175,24 +175,27 @@ COINSTATS_API_KEY=<YOUR_API_KEY> node dist/index.js
 
 ## Architecture
 
-The hosted server is a stateless Cloudflare Worker (~225 KiB / ~41 KiB gzipped) that:
+The hosted server is a stateless Cloudflare Worker (~255 KiB / ~49 KiB gzipped) that:
 
 1. Exposes the RFC 9728 + RFC 8414 discovery endpoints.
-2. Gates `POST /mcp` on a `Authorization: Bearer …` token.
+2. Gates the MCP endpoints (`POST /mcp` and the directory profiles below) on an `Authorization: Bearer …` token.
 3. Dispatches MCP JSON-RPC (`initialize` / `tools/list` / `tools/call` / `ping`) without session state.
 4. Forwards each tool call to `https://openapiv1.coinstats.app` carrying the same bearer.
 
 Source: [`src/worker.ts`](./src/worker.ts). Config: [`wrangler.jsonc`](./wrangler.jsonc).
 
-### ChatGPT tool profile
+### Directory tool profiles
 
-`https://mcp.coinstats.app/chatgpt/mcp` serves the tool set submitted to the ChatGPT plugin directory. It uses the same OAuth flow as `/mcp`, with these differences:
+Two extra URLs serve the tool sets submitted to the Claude and ChatGPT directories. Both use the same OAuth flow as `/mcp`.
 
-- It leaves out the news tools, `connect-portfolio-exchange` and `get-exchanges`.
-- `get-coins` accepts fewer filters, and `search-prediction-markets` returns markets or events, never traders.
-- Every call's arguments are validated against the tool's advertised schema, and any extra keys are dropped.
+| URL | Leaves out | Other changes |
+|---|---|---|
+| `https://mcp.coinstats.app/claude/mcp` | `connect-portfolio-exchange` and `get-exchanges` | Descriptions no longer point at the removed tools |
+| `https://mcp.coinstats.app/chatgpt/mcp` | The same two tools, plus the news tools | The same description changes; `get-coins` accepts fewer filters, and `search-prediction-markets` returns markets or events, never traders |
 
-All other clients should use `/mcp`. The profile is defined in [`src/tools/profiles.ts`](./src/tools/profiles.ts).
+On both, every call's arguments are validated against the tool's advertised schema, and any extra keys are dropped. Exchange accounts are connected in the CoinStats app instead.
+
+All other clients should use `/mcp`. The profiles are defined in [`src/tools/profiles.ts`](./src/tools/profiles.ts).
 
 ## Local development
 
