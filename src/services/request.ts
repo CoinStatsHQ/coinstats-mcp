@@ -3,7 +3,7 @@ import { COINSTATS_API_KEY } from '../config/constants.js';
 /**
  * Non-2xx response from the CoinStats public API.
  *
- * `isInvalidToken` is true only for public-api-v2's `InvalidApiKeyException`
+ * `isInvalidToken` is true only for the CoinStats API's invalid-key response
  * (401 + "Your API Key is invalid…"), i.e. the caller's key no longer exists
  * — revoked, or deleted by a password reset / log-out-everywhere. That is the
  * one case where the OAuth client should re-authorise. Other 401s can be
@@ -29,10 +29,9 @@ export class CoinStatsApiError extends Error {
  * and we fall back to the `COINSTATS_API_KEY` env (the developer's
  * dashboard key).
  *
- * Either way the wire shape is `X-API-KEY: <token>` because public-api-v2
- * already validates that header against `PublicApiKey` rows — both
- * dashboard keys and OAuth-issued tokens live in the same collection
- * and authenticate the same way.
+ * Either way the wire shape is `X-API-KEY: <token>`: the CoinStats API
+ * accepts dashboard keys and OAuth-issued tokens in that header, and both
+ * authenticate the same way.
  */
 export async function makeRequestCsApi<T>(
     url: string,
