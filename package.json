@@ -52,5 +52,8 @@
     "bugs": {
         "url": "https://github.com/CoinStatsHQ/coinstats-mcp/issues"
     },
-    "homepage": "https://github.com/CoinStatsHQ/coinstats-mcp#readme"
+    "homepage": "https://github.com/CoinStatsHQ/coinstats-mcp#readme",
+    "overrides": {
+        "cross-spawn": "7.1.2"
+    }
 }
