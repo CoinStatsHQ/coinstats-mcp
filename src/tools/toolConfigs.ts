@@ -33,18 +33,19 @@ const destructive = (title: string, openWorldHint: boolean): ToolAnnotations => 
     openWorldHint,
 });
 
-/**
- * Shown (in place of an empty result) when a portfolio read is called with no
- * portfolio selector and the account has nothing to aggregate. Gives the user
- * a concrete next step instead of a misleading "you have no holdings".
- */
+const portfolioScope = z
+    .enum(['personal', 'all'])
+    .optional()
+    .describe('Defaults to personal portfolios. Use all only when the user asks to include API connections or all account portfolios. An explicit portfolioId takes precedence.');
+
+// An empty personal scope does not imply that the account has no holdings.
 const portfolioEmptyGuidance = (setUp: string) =>
     [
-        'No portfolio data found. You are authenticated, but no portfolio was specified and this account has no holdings yet.',
+        'No portfolio data found for the selected scope.',
         '',
         'To continue, choose one:',
-        '1) Call `get-portfolio-list` to see every portfolio on the account and pass one as `portfolioId`.',
-        `2) Set up a new portfolio here — ${setUp}. Once connected, retry and your holdings will appear automatically.`,
+        '1) Call `get-portfolio-list` to pick a portfolioId. Use portfolioScope "all" to find API connections if requested.',
+        `2) Set up a new portfolio here — ${setUp}. Use the returned portfolioId to read its holdings.`,
     ].join('\n');
 
 const PORTFOLIO_EMPTY_GUIDANCE = portfolioEmptyGuidance(
@@ -332,11 +333,12 @@ export const allToolConfigs: ToolConfig<any>[] = [
         name: 'get-perpetual-positions',
         annotations: readOnly('Get Perpetual Positions', false),
         description:
-            'Get open perpetual and futures positions from connected exchanges, including Hyperliquid, with leverage, CoinStats ticker-based P&L and funding where available. Pass portfolioId from get-portfolio-list for one exchange or parent; omit for all owned exchanges. If the all-exchanges call fails, retry individual portfolioIds from get-portfolio-list. Records carry the exchange\'s own portfolioId, which can be a child of a listed portfolio; call get-portfolio-list with includeChildren to see which. An empty result can mean no open positions or no connected exchange; use get-portfolio-list to check. Unavailable fields are null. Funding since opening is positive when received and negative when paid, separate from unrealized P&L. Options are excluded. COST: 10 credits per request.',
+            'Get open perpetual and futures positions from connected exchanges, including Hyperliquid, with leverage, CoinStats ticker-based P&L and funding where available. Pass portfolioId from get-portfolio-list for one exchange or parent. The default includes personal exchanges. If the aggregate call fails, retry individual portfolioIds from get-portfolio-list. Records carry the exchange\'s own portfolioId, which can be a child of a listed portfolio; call get-portfolio-list with includeChildren to see which. An empty result can mean no open positions or no connected exchange; use get-portfolio-list to check. Unavailable fields are null. Funding since opening is positive when received and negative when paid, separate from unrealized P&L. Options are excluded. COST: 10 credits per request.',
         endpoint: '/portfolio/perpetual/positions',
         method: 'GET',
         parameters: {
-            portfolioId: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/).optional().describe('Owned exchange or parent portfolio from get-portfolio-list. Omit for all owned exchange portfolios.'),
+            portfolioScope,
+            portfolioId: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/).optional().describe('Owned exchange or parent portfolio from get-portfolio-list. Omit for personal exchanges by default.'),
         },
     },
 
@@ -345,11 +347,12 @@ export const allToolConfigs: ToolConfig<any>[] = [
         name: 'get-perpetual-trades',
         annotations: readOnly('Get Perpetual Trade History', false),
         description:
-            'Get synced perpetual trade history from connected exchanges, including Hyperliquid, with prices, realized P&L and fees where available. Pass portfolioId from get-portfolio-list for one exchange or parent; omit for all owned exchanges. An empty result can mean no matching records or no connected exchange; use get-portfolio-list to check. Coverage depends on the connector and last sync; records can group executions into positions. Realized P&L follows the connector basis; BingX includes fees and funding, so do not subtract those again. Trade side is long or short when available. Results are newest first by opening time. Records carry the exchange\'s own portfolioId, which can be a child of a listed portfolio; call get-portfolio-list with includeChildren to see which. Use nextSkip for another page; new records can shift offsets and a full page may be followed by an empty page. Missing fields are null. Funding payments are not included. COST: 10 credits per request.',
+            'Get synced perpetual trade history from connected exchanges, including Hyperliquid, with prices, realized P&L and fees where available. Pass portfolioId from get-portfolio-list for one exchange or parent. The default includes personal exchanges. An empty result can mean no matching records or no connected exchange; use get-portfolio-list to check. Coverage depends on the connector and last sync; records can group executions into positions. Realized P&L follows the connector basis; BingX includes fees and funding, so do not subtract those again. Trade side is long or short when available. Results are newest first by opening time. Records carry the exchange\'s own portfolioId, which can be a child of a listed portfolio; call get-portfolio-list with includeChildren to see which. Use nextSkip for another page; new records can shift offsets and a full page may be followed by an empty page. Missing fields are null. Funding payments are not included. COST: 10 credits per request.',
         endpoint: '/portfolio/perpetual/trades',
         method: 'GET',
         parameters: {
-            portfolioId: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/).optional().describe('Owned exchange or parent portfolio from get-portfolio-list. Omit for all owned exchanges.'),
+            portfolioScope,
+            portfolioId: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/).optional().describe('Owned exchange or parent portfolio from get-portfolio-list. Omit for personal exchanges by default.'),
             limit: z.number().int().min(1).max(100).optional().default(20).describe('Records per page, from 1 to 100.'),
             skip: z.number().int().min(0).max(10000).optional().default(0).describe('Offset, from 0 to 10000. Use nextSkip from the previous response.'),
         },
@@ -740,10 +743,11 @@ export const allToolConfigs: ToolConfig<any>[] = [
         name: 'get-portfolio-list',
         annotations: readOnly('List Portfolios', false),
         description:
-            'List every portfolio on the user\'s CoinStats account — ones built in the app and ones connected through this server. Returns portfolioId, portfolioName and portfolioType (manual, exchange, wallet, ...). Call this first and pass portfolioId to the other portfolio tools; transactions can be added only to manual portfolios. Only top-level portfolios are listed unless includeChildren is true, which nests each portfolio\'s child portfolios (for example the exchange or per-chain portfolios under a connection) to every level. Use it when another tool returns a portfolioId that is not in the list, and to avoid counting both a parent and its children.',
+            'List personal CoinStats portfolios by default. Set portfolioScope to "all" to also list portfolios connected through the API. Returns portfolioId, portfolioName and portfolioType (manual, exchange, wallet, ...). Call this first and pass portfolioId to the other portfolio tools; transactions can be added only to manual portfolios. Only top-level portfolios are listed unless includeChildren is true, which nests each portfolio\'s child portfolios (for example the exchange or per-chain portfolios under a connection) to every level. Use it when another tool returns a portfolioId that is not in the list, and to avoid counting both a parent and its children.',
         endpoint: '/portfolio/list',
         method: 'GET',
         parameters: {
+            portfolioScope,
             includeChildren: z
                 .boolean()
                 .optional()
@@ -786,15 +790,16 @@ export const allToolConfigs: ToolConfig<any>[] = [
         name: 'get-portfolio-coins',
         annotations: readOnly('Get Portfolio Holdings', false),
         description:
-            'Get the coins held in a portfolio with amount, value, and profit and loss. Pass portfolioId (from get-portfolio-list) to target one portfolio; omit it to aggregate all of the user\'s portfolios.',
+            'Get the coins held in a portfolio with amount, value, and profit and loss. Pass portfolioId (from get-portfolio-list) to target one portfolio. Omit it to aggregate personal portfolios by default.',
         endpoint: '/portfolio/coins',
         method: 'GET',
         emptyGuidance: PORTFOLIO_EMPTY_GUIDANCE,
         parameters: {
+            portfolioScope,
             portfolioId: z
                 .string()
                 .optional()
-                .describe('Portfolio id from get-portfolio-list. Omit to aggregate all of the user\'s portfolios.'),
+                .describe('Portfolio id from get-portfolio-list. Omit to aggregate personal portfolios by default.'),
             page: z.number().int().optional().describe('Page number').default(1),
             limit: z.number().int().optional().describe('Number of results per page').default(20),
             includeRiskScore: z.string().optional().describe('Include risk score: true or false. Default - false'),
@@ -806,15 +811,16 @@ export const allToolConfigs: ToolConfig<any>[] = [
         name: 'get-portfolio-chart',
         annotations: readOnly('Get Portfolio Value Chart', false),
         description:
-            'Get portfolio performance chart data. Pass portfolioId (from get-portfolio-list) to target one portfolio; omit it to aggregate all of the user\'s portfolios.',
+            'Get portfolio performance chart data. Pass portfolioId (from get-portfolio-list) to target one portfolio. Omit it to aggregate personal portfolios by default.',
         endpoint: '/portfolio/chart',
         method: 'GET',
         emptyGuidance: PORTFOLIO_EMPTY_GUIDANCE,
         parameters: {
+            portfolioScope,
             portfolioId: z
                 .string()
                 .optional()
-                .describe('Portfolio id from get-portfolio-list. Omit to aggregate all of the user\'s portfolios.'),
+                .describe('Portfolio id from get-portfolio-list. Omit to aggregate personal portfolios by default.'),
             type: z.string().describe('One of 24h, 1w, 1m, 3m, 6m, 1y, all'),
             currency: z.string().optional().describe('Currency for chart values. Default USD.'),
         },
@@ -825,15 +831,16 @@ export const allToolConfigs: ToolConfig<any>[] = [
         name: 'get-portfolio-pl-history',
         annotations: readOnly('Get Portfolio Profit & Loss History', false),
         description:
-            'Get cash-flow-adjusted historical P&L for one portfolio or all of the user\'s portfolios. Deposits and withdrawals are removed from investment performance. Costs 25 credits per request.',
+            'Get cash-flow-adjusted historical P&L for personal portfolios by default. Pass portfolioId for a single portfolio. Deposits and withdrawals are removed from investment performance. Costs 25 credits per request.',
         endpoint: '/portfolio/pl/history',
         method: 'GET',
         emptyGuidance: PORTFOLIO_EMPTY_GUIDANCE,
         parameters: {
+            portfolioScope,
             portfolioId: z
                 .string()
                 .optional()
-                .describe('Portfolio id from get-portfolio-list. Omit to aggregate all of the user\'s portfolios.'),
+                .describe('Portfolio id from get-portfolio-list. Omit to aggregate personal portfolios by default.'),
             ...profitLossHistoryParameters(),
         },
     },
@@ -843,15 +850,16 @@ export const allToolConfigs: ToolConfig<any>[] = [
         name: 'get-portfolio-transactions',
         annotations: readOnly('Get Portfolio Transactions', false),
         description:
-            'Get a list of portfolio transactions. Pass portfolioId (from get-portfolio-list) to target one portfolio; omit it to aggregate all of the user\'s portfolios.',
+            'Get a list of portfolio transactions. Pass portfolioId (from get-portfolio-list) to target one portfolio. Omit it to aggregate personal portfolios by default.',
         endpoint: '/portfolio/transactions',
         method: 'GET',
         emptyGuidance: PORTFOLIO_EMPTY_GUIDANCE,
         parameters: {
+            portfolioScope,
             portfolioId: z
                 .string()
                 .optional()
-                .describe('Portfolio id from get-portfolio-list. Omit to aggregate all of the user\'s portfolios.'),
+                .describe('Portfolio id from get-portfolio-list. Omit to aggregate personal portfolios by default.'),
             page: z.number().int().optional().describe('Page number').default(1),
             limit: z.number().int().optional().describe('Number of results per page').default(20),
             currency: z.string().describe('Currency for price data'),

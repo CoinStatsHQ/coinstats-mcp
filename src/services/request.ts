@@ -38,7 +38,8 @@ export async function makeRequestCsApi<T>(
     method: string = 'GET',
     params: Record<string, any> = {},
     body?: any,
-    token?: string
+    token?: string,
+    personalOnly = false
 ): Promise<T | null> {
     const apiKey = token || COINSTATS_API_KEY;
     if (!apiKey) {
@@ -49,6 +50,7 @@ export async function makeRequestCsApi<T>(
     const headers = {
         'X-API-KEY': apiKey,
         'Content-Type': 'application/json',
+        ...(personalOnly ? { 'X-CoinStats-Portfolio-Scope': 'personal' } : {}),
     };
 
     const options: RequestInit = { method, headers };
@@ -83,7 +85,8 @@ export async function universalApiHandler<T>(
     method: string = 'GET',
     params: Record<string, any> = {},
     body?: any,
-    token?: string
+    token?: string,
+    personalOnly = false
 ): Promise<{
     content: Array<{ type: 'text'; text: string; isError?: boolean }>;
     isError?: boolean;
@@ -120,7 +123,7 @@ export async function universalApiHandler<T>(
         }
 
         const url = `${basePath}${processedEndpoint}`;
-        const data = await makeRequestCsApi<T>(url, method, processedParams, body, token);
+        const data = await makeRequestCsApi<T>(url, method, processedParams, body, token, personalOnly);
 
         if (!data) {
             return {

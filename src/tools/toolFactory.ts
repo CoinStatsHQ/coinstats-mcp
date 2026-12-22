@@ -117,9 +117,20 @@ export async function invokeTool(
         apiParams = rest;
     }
 
+    // Both transports use this path. The Worker does not apply Zod defaults.
+    let personalOnly = false;
+    if (config.parameters.portfolioScope) {
+        const { portfolioScope = 'personal', ...rest } = apiParams;
+        if (portfolioScope !== 'personal' && portfolioScope !== 'all') {
+            return { content: [{ type: 'text', text: 'Expected portfolioScope to be personal or all.' }], isError: true };
+        }
+        personalOnly = portfolioScope === 'personal' && !rest.portfolioId;
+        apiParams = rest;
+    }
+
     const result = sendAsBody
         ? await universalApiHandler(basePath, endpoint, method, {}, apiParams, token)
-        : await universalApiHandler(basePath, endpoint, method, apiParams, undefined, token);
+        : await universalApiHandler(basePath, endpoint, method, apiParams, undefined, token, personalOnly);
 
     // When a portfolio read is called without a selector and comes back
     // empty, return actionable guidance instead of the bare empty payload

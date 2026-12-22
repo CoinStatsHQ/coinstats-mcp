@@ -46,7 +46,7 @@ for (const resource of ['positions', 'trades']) {
         assert.equal(config.annotations.readOnlyHint, true);
         assert.equal(config.annotations.destructiveHint, false);
         assert.equal(config.annotations.openWorldHint, false);
-        assert.deepEqual(Object.keys(config.parameters), resource === 'positions' ? ['portfolioId'] : ['portfolioId', 'limit', 'skip']);
+        assert.deepEqual(Object.keys(config.parameters), resource === 'positions' ? ['portfolioScope', 'portfolioId'] : ['portfolioScope', 'portfolioId', 'limit', 'skip']);
         assert.equal(schema.safeParse({ portfolioId: 'portfolio-1' }).success, true);
         assert.equal(schema.safeParse({ portfolioId: '' }).success, false);
         assert.equal(schema.safeParse({ portfolioId: 'bad/value' }).success, false);
