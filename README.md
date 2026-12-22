@@ -107,6 +107,8 @@ The server exposes 44 tools. After authorising, your agent can:
 | News | 4 | Latest, trending and handpicked crypto news with bullish/bearish reaction counts, by date range; single articles; news sources |
 | Prediction markets | 4 | Search and browse Polymarket and Kalshi events and markets with current prices and volume |
 
+Portfolio lists, holdings, charts, P/L history, transactions and perpetuals default to personal portfolios. To include API-connected and legacy portfolios, set `portfolioScope` to `"all"` on each read. A specific `portfolioId` takes precedence over the scope. Sync and other actions are unchanged.
+
 Six tools change data on the user's account (syncing, connecting a wallet or exchange, adding a transaction, deleting a portfolio). Every tool carries MCP annotations (`readOnlyHint`, `destructiveHint`, `openWorldHint`), so clients can ask for confirmation before running them.
 
 Full tool reference with parameters: [coinstats.app/api-docs/mcp/tools](https://coinstats.app/api-docs/mcp/tools).
