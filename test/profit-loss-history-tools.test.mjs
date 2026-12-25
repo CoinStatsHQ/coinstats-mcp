@@ -38,6 +38,22 @@ function loadToolConfigs() {
     return sandbox.module.exports.allToolConfigs;
 }
 
+test('wallet P/L uses the snapshot endpoint with a single network and optional coin filter', () => {
+    const config = loadToolConfigs().find((c) => c.name === 'get-wallet-pl');
+    assert.equal(config.method, 'GET');
+    assert.equal(config.endpoint, '/wallet/pl');
+    const schema = require('zod').z.object(config.parameters);
+    const wallet = { address: 'example-wallet', blockchain: 'ethereum' };
+    assert.deepEqual(schema.parse(wallet), wallet);
+    assert.equal(schema.safeParse({ blockchain: 'ethereum' }).success, false);
+    for (const invalid of [
+        { blockchain: 'all' }, { blockchain: 'forceall' }, { connectionId: 'ethereum,polygon' },
+        { page: 0 }, { page: 1.5 }, { limit: 1001 }, { limit: 0 }, { coinId: ' ' },
+    ]) {
+        assert.equal(schema.safeParse({ ...wallet, ...invalid }).success, false, JSON.stringify(invalid));
+    }
+});
+
 const expectedTools = [
     ['get-wallet-pl-history', '/wallet/pl/history'],
     ['get-exchange-pl-history', '/exchange/pl/history'],

@@ -82,6 +82,19 @@ test('/mcp still serves the full catalogue unchanged', async () => {
     assert.deepEqual(await listNames(worker, '/mcp'), Array.from(toolConfigs.allToolConfigs, (c) => c.name));
 });
 
+test('ChatGPT can discover current per-coin wallet P/L and request a filtered page', async () => {
+    const { worker, calls } = loadWorker();
+    const path = '/chatgpt/mcp';
+    const { tools } = (await (await rpc(worker, path, 'tools/list')).json()).result;
+    const tool = tools.find((t) => t.name === 'get-wallet-pl');
+    assert.match(tool.description, /per coin/);
+    assert.match(tool.description, /summary/);
+    assert.equal(tool.annotations.readOnlyHint, true);
+    const args = { address: 'example-wallet', connectionId: 'ethereum', coinId: 'usd-coin', page: 1, limit: 10 };
+    await rpc(worker, path, 'tools/call', { name: tool.name, arguments: args });
+    assert.deepEqual(calls, [{ name: tool.name, args }]);
+});
+
 test('/mcp keeps forwarding arguments as sent', async () => {
     const { worker, calls } = loadWorker();
     await rpc(worker, '/mcp', 'tools/call', { name: 'get-coins', arguments: { 'price-greaterThan': 10 } });

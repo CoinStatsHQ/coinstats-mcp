@@ -2,7 +2,7 @@
 
 Hosted [Model Context Protocol](https://modelcontextprotocol.io/) server for the CoinStats API. Lets AI agents (Claude, ChatGPT, Cursor, VS Code, Codex — anything that speaks MCP) read and act on the same crypto data the CoinStats apps use, over a single OAuth-protected HTTPS URL.
 
-**44 tools** cover prices and market data for 100,000+ coins, wallets on 120+ blockchains, DeFi positions, exchange accounts, CoinStats portfolios with P/L, crypto news, market indicators and prediction markets.
+**45 tools** cover prices and market data for 100,000+ coins, wallets on 120+ blockchains, DeFi positions, exchange accounts, CoinStats portfolios with P/L, crypto news, market indicators and prediction markets.
 
 There's no API key to copy and no env var to manage: each user authorises the agent against their own CoinStats account in the browser, and the agent gets a per-user token from then on.
 
@@ -95,17 +95,19 @@ Windsurf, Cline, Gemini CLI, n8n and any other client that speaks the [Streamabl
 
 ## Tools
 
-The server exposes 44 tools. After authorising, your agent can:
+The server exposes 45 tools. After authorising, your agent can:
 
 | Area | Tools | What it can do |
 |---|---|---|
 | Market data | 10 | Real-time prices, market cap, volume and charts for 100,000+ coins; historical average and per-exchange prices; tickers across 200+ exchanges; global market stats; supported currencies |
 | Market insights | 1 | CoinStats Fear & Greed Index (current and past year), Bitcoin dominance, Rainbow Chart |
-| Wallets & DeFi | 8 | Balances and transactions for any address on 120+ blockchains, cash-flow-adjusted P/L history, DeFi positions (staking, liquidity pools, yield farming, rewards) |
+| Wallets & DeFi | 9 | Balances and transactions for any address on 120+ blockchains, per-coin P/L and wallet totals, cash-flow-adjusted P/L history, DeFi positions (staking, liquidity pools, yield farming, rewards) |
 | Exchanges | 6 | Supported exchanges, transactions and P/L history for connected accounts, open perpetual and futures positions and perpetual trade history (including Hyperliquid) |
 | Portfolios | 11 | Your CoinStats portfolios: holdings, value chart, P/L history, transactions, sync status; connect a wallet or exchange, add a manual transaction, delete a portfolio |
 | News | 4 | Latest, trending and handpicked crypto news with bullish/bearish reaction counts, by date range; single articles; news sources |
 | Prediction markets | 4 | Search and browse Polymarket and Kalshi events and markets with current prices and volume |
+
+Use `get-wallet-pl` for profit and loss by coin on one synced network. Each holding in `result[]` includes its own `profit` and `profitPercent` when available. The `summary` covers all pages. Omit `coinId` for all holdings or set it to filter both the holdings and totals. For a historical wallet chart, use `get-wallet-pl-history`.
 
 Six tools change data on the user's account (syncing, connecting a wallet or exchange, adding a transaction, deleting a portfolio). Every tool carries MCP annotations (`readOnlyHint`, `destructiveHint`, `openWorldHint`), so clients can ask for confirmation before running them.
 
