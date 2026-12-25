@@ -82,17 +82,30 @@ test('/mcp still serves the full catalogue unchanged', async () => {
     assert.deepEqual(await listNames(worker, '/mcp'), Array.from(toolConfigs.allToolConfigs, (c) => c.name));
 });
 
-test('ChatGPT can discover current per-coin wallet P/L and request a filtered page', async () => {
+const walletPL = profiles.CHATGPT_PROFILE.tools.find((tool) => tool.name === 'get-wallet-pl');
+
+test('ChatGPT exposes per-coin wallet P/L and forwards filters', async () => {
     const { worker, calls } = loadWorker();
-    const path = '/chatgpt/mcp';
-    const { tools } = (await (await rpc(worker, path, 'tools/list')).json()).result;
-    const tool = tools.find((t) => t.name === 'get-wallet-pl');
-    assert.match(tool.description, /per coin/);
-    assert.match(tool.description, /summary/);
-    assert.equal(tool.annotations.readOnlyHint, true);
+    const { name, method, endpoint, description } = walletPL;
+    assert.equal(method, 'GET');
+    assert.equal(endpoint, '/wallet/pl');
+    assert.match(description, /per coin.*summary/);
+
     const args = { address: 'example-wallet', connectionId: 'ethereum', coinId: 'usd-coin', page: 1, limit: 10 };
-    await rpc(worker, path, 'tools/call', { name: tool.name, arguments: args });
-    assert.deepEqual(calls, [{ name: tool.name, args }]);
+    await rpc(worker, '/chatgpt/mcp', 'tools/call', { name, arguments: args });
+    assert.deepEqual(calls, [{ name, args }]);
+});
+
+test('wallet P/L accepts a single network and validates pagination', () => {
+    const schema = requireReal('zod').z.object(walletPL.parameters);
+    const wallet = { address: 'example-wallet', blockchain: 'ethereum' };
+    assert.deepEqual(schema.parse(wallet), wallet);
+    for (const invalid of [
+        { address: undefined }, { blockchain: 'all' }, { blockchain: 'forceall' }, { connectionId: 'ethereum,polygon' },
+        { page: 0 }, { page: 1.5 }, { limit: 1001 }, { limit: 0 }, { coinId: ' ' },
+    ]) {
+        assert.equal(schema.safeParse({ ...wallet, ...invalid }).success, false, JSON.stringify(invalid));
+    }
 });
 
 test('/mcp keeps forwarding arguments as sent', async () => {

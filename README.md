@@ -107,7 +107,7 @@ The server exposes 45 tools. After authorising, your agent can:
 | News | 4 | Latest, trending and handpicked crypto news with bullish/bearish reaction counts, by date range; single articles; news sources |
 | Prediction markets | 4 | Search and browse Polymarket and Kalshi events and markets with current prices and volume |
 
-Use `get-wallet-pl` for profit and loss by coin on one synced network. Each holding in `result[]` includes its own `profit` and `profitPercent` when available. The `summary` covers all pages. Omit `coinId` for all holdings or set it to filter both the holdings and totals. For a historical wallet chart, use `get-wallet-pl-history`.
+Use `get-wallet-pl` for P/L per coin and wallet totals on one synced network. Use `get-wallet-pl-history` for a chart over time.
 
 Six tools change data on the user's account (syncing, connecting a wallet or exchange, adding a transaction, deleting a portfolio). Every tool carries MCP annotations (`readOnlyHint`, `destructiveHint`, `openWorldHint`), so clients can ask for confirmation before running them.
 
