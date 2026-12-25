@@ -74,6 +74,10 @@ const WALLET_NETWORK_VALUES_ALL =
 const NEWS_REACTIONS_NOTE =
     'Each article\'s `reactionsCount` maps reaction ids to counts: "2" = bullish, "3" = bearish (e.g. {"2":8,"3":3} is 8 bullish and 3 bearish). It is `{}` when nobody has reacted, which is normal for articles from the last day or so because reactions build up over several days. Counts are small (often under 20), so a one- or two-reaction gap is not a meaningful ranking. `reactions` is always empty here: it lists the signed-in app user\'s own reactions, which this API does not have.';
 
+const singleWalletNetwork = z.string().trim()
+    .regex(/^(?!(force)?all$)[^,\s]+$/i, 'Provide a single network ID.')
+    .optional();
+
 const PROFIT_LOSS_RANGES = ['24h', '1w', '1m', '3m', '6m', '1y', 'all'] as const;
 const PROFIT_LOSS_INTERVALS = ['hourly', 'daily', 'weekly', 'monthly', 'yearly'] as const;
 
@@ -393,12 +397,29 @@ export const allToolConfigs: ToolConfig<any>[] = [
         },
     },
 
+    {
+        name: 'get-wallet-pl',
+        annotations: readOnly('Wallet Profit and Loss per Coin', true),
+        description:
+            'Get P/L per coin in `result[]` and wallet totals in `summary` for one network. Includes realized and unrealized amounts and percentages. If needed, run transactions-sync and poll get-wallet-sync-status until synced. Costs 25 credits.',
+        endpoint: '/wallet/pl',
+        method: 'GET',
+        parameters: {
+            address: z.string().trim().min(1).describe('Wallet address. Supply connectionId or blockchain.'),
+            connectionId: singleWalletNetwork.describe('Connection ID from get-blockchains, e.g. "ethereum".'),
+            blockchain: singleWalletNetwork.describe('Blockchain ID if connectionId is omitted.'),
+            coinId: z.string().trim().min(1).optional().describe('Filter holdings and totals by coin ID. Omit for all coins.'),
+            page: z.number().int().min(1).max(50000).optional().describe('Page number, starting at 1.'),
+            limit: z.number().int().min(1).max(1000).optional().describe('Holdings per page. Defaults to 1000.'),
+        },
+    },
+
     // Wallet Profit/Loss History Tool Configuration
     {
         name: 'get-wallet-pl-history',
         annotations: readOnly('Get Wallet Profit & Loss History', true),
         description:
-            'Get cash-flow-adjusted historical P&L for a wallet across one or more synchronized networks. Use transactions-sync first and poll get-wallet-sync-status when fresh history is required. Uses 25 API credits per network, or 250 when connectionId/blockchain is "all".',
+            'Get a cash-flow-adjusted wallet P/L chart across synced networks. For P/L per coin, use get-wallet-pl. To refresh, run transactions-sync and poll get-wallet-sync-status. Costs 25 credits per network or 250 for "all".',
         endpoint: '/wallet/pl/history',
         method: 'GET',
         parameters: {
@@ -420,7 +441,7 @@ export const allToolConfigs: ToolConfig<any>[] = [
         name: 'transactions-sync',
         annotations: write('Sync Wallet Transactions', true),
         description:
-            'Start syncing the transaction history of a wallet address so get-wallet-transactions and get-wallet-pl-history return fresh data. Poll get-wallet-sync-status until it reports "synced".',
+            'Sync wallet transactions and P/L. Poll get-wallet-sync-status until it reports "synced".',
         endpoint: '/wallet/transactions',
         method: 'PATCH',
         // The single-wallet form expects address + connectionId as QUERY
